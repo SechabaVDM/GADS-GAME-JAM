@@ -1,0 +1,12 @@
+Changes that will be added
+1)	Mini map to help navigate the player to his/her destination.
+2)	An enemy AI that patrols and attacks the character
+3)	Flashlight to scare the enemies away 
+Design Decisions 
+-	The forest will be designed as a maze to add depth in the environment. This gives the player the exploration need in a game 
+-	The flashlight has to be both defense and a tool 
+Future Improvements 
+-	Incorporate different enemy types 
+-	Change in weather 
+-	Better AI
+

@@ -1,0 +1,40 @@
+Milestones 
+Phase 1 : Setup
+-	Make a Html structure
+-	Initialize the scene , camera and rendering
+-	First person controller to be added 
+
+Phase 2: Core System 
+-	Player movement 
+-	Flashlight system 
+-	Food and battery 
+Phase 3: Environment 
+-	Create a large forest map 
+-	Make it as if it’s a maze
+-	Put trees, grass, rocks and signs 
+Phase 4 : Gameplay 
+-	Put a mini map in the game 
+-	A car to symbolize the objective 
+-	And a win condition 
+Phase 5: Enemies 
+-	Enemy AI (Bear & Bat)
+Phase 6 : UI & Feedback
+-	Pause Screen
+-	Win Screen
+-	Game Over Screen 
+-	Battery bar 
+-	 Food bar
+
+Task List
+-	Player controller 
+-	 Flashlight system
+-	 Resource system
+-	Forest generation
+-	Enemy AI
+-	Mini map
+-	UI elements
+-	Audio integration
+-	Win/lose conditions
+
+AI Tools Used
+Cursor AI was you to generate the code and the assets of the game, like the core gameplay such as the player controller and the enemy AI. ChatGPT was use to aid the completion of the documentation.

@@ -1,0 +1,1542 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lost Camper: Night Forest Escape</title>
+  <style>
+    :root {
+      --ui-bg: rgba(0, 0, 0, 0.55);
+      --ui-border: rgba(255, 255, 255, 0.18);
+      --ui-text: rgba(255, 255, 255, 0.92);
+      --danger: #ff4b4b;
+      --warn: #ffcf4b;
+      --ok: #4bff86;
+      --muted: rgba(255, 255, 255, 0.65);
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: #000;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      color: var(--ui-text);
+      user-select: none;
+    }
+
+    #wrap {
+      position: fixed;
+      inset: 0;
+    }
+
+    /* Pixelated low-res look: WebGL canvas is intentionally low resolution. */
+    canvas#game {
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+      background: #000;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #minimap {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      width: 196px;
+      height: 196px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--ui-border);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      image-rendering: pixelated;
+    }
+
+    .panel {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      width: min(440px, calc(100vw - 24px));
+      background: var(--ui-bg);
+      border: 1px solid var(--ui-border);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      padding: 10px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 92px 1fr 66px;
+      gap: 10px;
+      align-items: center;
+      margin: 6px 0;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .bar {
+      height: 10px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.06);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 50%;
+      background: linear-gradient(90deg, rgba(255,255,255,0.75), rgba(255,255,255,0.35));
+      filter: saturate(1.2);
+    }
+
+    .value {
+      text-align: right;
+      color: rgba(255,255,255,0.82);
+    }
+
+    #help {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      max-width: min(420px, calc(100vw - 24px));
+      background: var(--ui-bg);
+      border: 1px solid var(--ui-border);
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    #help b { color: rgba(255,255,255,0.9); }
+
+    #center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+
+    #crosshair {
+      width: 10px;
+      height: 10px;
+      opacity: 0.55;
+    }
+
+    #crosshair:before, #crosshair:after {
+      content: "";
+      position: absolute;
+      background: rgba(255,255,255,0.7);
+    }
+    #crosshair:before { width: 10px; height: 1px; left: 0; top: 4px; }
+    #crosshair:after { width: 1px; height: 10px; left: 4px; top: 0; }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0.68), rgba(0,0,0,0.9));
+      color: rgba(255,255,255,0.92);
+    }
+
+    #card {
+      width: min(560px, calc(100vw - 24px));
+      background: rgba(0,0,0,0.62);
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 20px 80px rgba(0,0,0,0.55);
+      padding: 18px 18px 16px;
+    }
+
+    #title {
+      font-size: 16px;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      margin: 0 0 8px;
+    }
+
+    #subtitle {
+      margin: 0 0 14px;
+      color: rgba(255,255,255,0.72);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    #actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      pointer-events: auto;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.92);
+      padding: 10px 12px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    button:hover { background: rgba(255,255,255,0.12); }
+    button:active { background: rgba(255,255,255,0.16); }
+
+    .small {
+      font-size: 11px;
+      color: rgba(255,255,255,0.7);
+      margin-top: 10px;
+      line-height: 1.35;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.06);
+      margin-right: 6px;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game"></canvas>
+  </div>
+
+  <div id="hud">
+    <canvas id="minimap" width="196" height="196"></canvas>
+
+    <div id="help">
+      <div><b>WASD</b> move · <b>Mouse</b> look · <b>Shift</b> sprint</div>
+      <div><b>F</b> flashlight · <b>M</b> minimap zoom · <b>Esc</b> unlock</div>
+      <div style="margin-top:6px;color:rgba(255,255,255,0.62)">Find the car before <b>food</b> or <b>battery</b> hits zero.</div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <div>Food</div>
+        <div class="bar"><div id="foodFill" class="fill"></div></div>
+        <div id="foodValue" class="value">100%</div>
+      </div>
+      <div class="row">
+        <div>Battery</div>
+        <div class="bar"><div id="batFill" class="fill"></div></div>
+        <div id="batValue" class="value">100%</div>
+      </div>
+      <div class="row">
+        <div>Flashlight</div>
+        <div class="bar"><div id="flashFill" class="fill"></div></div>
+        <div id="flashValue" class="value">ON</div>
+      </div>
+    </div>
+
+    <div id="center"><div id="crosshair"></div></div>
+  </div>
+
+  <div id="overlay">
+    <div id="card">
+      <div id="title">Lost Camper: Night Forest Escape</div>
+      <div id="subtitle">
+        You’re lost in a dense forest maze at night. Your flashlight is your only guide.
+        Survive long enough to find your car and escape.
+      </div>
+      <div class="small">
+        <span class="badge">Pixelated rendering</span>
+        <span class="badge">Procedural maze</span>
+        <span class="badge">Minimap</span>
+        <span class="badge">Enemies scared by light</span>
+      </div>
+      <div id="actions">
+        <button id="startBtn">Start (Click to lock mouse)</button>
+        <button id="restartBtn" style="display:none">Restart</button>
+      </div>
+      <div id="status" class="small" style="margin-top:12px;color:rgba(255,255,255,0.8)"></div>
+      <div class="small" style="opacity:0.85">
+        Tip: Keep the flashlight off to save battery, but bears and bats hate the beam.
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js (global build) -->
+  <script src="https://unpkg.com/three@0.160.1/build/three.min.js"></script>
+  <script>
+    // ============================================================
+    //  Lost Camper: single-file Three.js game
+    //  - First-person survival in a foggy forest maze
+    //  - Pixelated (low-res) renderer, procedural maze, minimap
+    //  - Enemies roam/chase and are scared by flashlight
+    //  - No external assets required (ambient audio synthesized)
+    // ============================================================
+
+    (() => {
+      "use strict";
+
+      // ----------------------------
+      // Utility helpers
+      // ----------------------------
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const randi = (a, b) => (a + Math.floor(Math.random() * (b - a + 1)));
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+
+      // ----------------------------
+      // DOM / UI
+      // ----------------------------
+      const canvas = document.getElementById("game");
+      const overlay = document.getElementById("overlay");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const statusEl = document.getElementById("status");
+
+      const foodFill = document.getElementById("foodFill");
+      const batFill = document.getElementById("batFill");
+      const flashFill = document.getElementById("flashFill");
+      const foodValue = document.getElementById("foodValue");
+      const batValue = document.getElementById("batValue");
+      const flashValue = document.getElementById("flashValue");
+
+      const mmCanvas = document.getElementById("minimap");
+      const mmCtx = mmCanvas.getContext("2d");
+
+      // ----------------------------
+      // Pixelated renderer settings
+      // ----------------------------
+      const PIXEL_SCALE = 3; // higher = chunkier pixels, faster
+      let lowW = 0, lowH = 0;
+
+      // ----------------------------
+      // Three.js scene setup
+      // ----------------------------
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x04050a);
+
+      const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 600);
+      camera.position.set(0, 1.65, 0);
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: false,
+        alpha: false,
+        powerPreference: "high-performance",
+        depth: true,
+      });
+      renderer.setPixelRatio(1);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.shadowMap.enabled = false; // keep lightweight
+
+      // Fog: thick and moody
+      const fogColor = new THREE.Color(0x060712);
+      scene.fog = new THREE.FogExp2(fogColor, 0.0185);
+
+      // Lighting: subtle moon + flashlight
+      const hemi = new THREE.HemisphereLight(0x141f36, 0x05080d, 0.74);
+      scene.add(hemi);
+
+      const moon = new THREE.DirectionalLight(0xc1d0ff, 0.34);
+      moon.position.set(60, 120, -30);
+      scene.add(moon);
+
+      // Flashlight: a spotlight attached to the camera
+      const flashlight = new THREE.SpotLight(0xffffff, 6.2, 110, Math.PI * 0.28, 0.35, 1.0);
+      flashlight.position.set(0, 0, 0);
+      flashlight.target.position.set(0, 0, -1);
+      camera.add(flashlight);
+      camera.add(flashlight.target);
+      scene.add(camera);
+
+      // ----------------------------
+      // World / maze generation
+      // ----------------------------
+      const CELL = 10;         // world units per cell
+      const GRID_W = 41;       // odd numbers work best for DFS mazes
+      const GRID_H = 41;
+      const WORLD_W = GRID_W * CELL;
+      const WORLD_H = GRID_H * CELL;
+
+      // grid[y][x] = 0 wall (dense forest), 1 path
+      let grid = [];
+
+      function generateMaze(w, h) {
+        // DFS backtracker on odd-cell lattice
+        const g = Array.from({ length: h }, () => Array(w).fill(0));
+        const inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
+
+        const sx = 1, sy = 1;
+        g[sy][sx] = 1;
+        const stack = [{ x: sx, y: sy }];
+        const dirs = [
+          { dx: 2, dy: 0 },
+          { dx: -2, dy: 0 },
+          { dx: 0, dy: 2 },
+          { dx: 0, dy: -2 },
+        ];
+
+        while (stack.length) {
+          const cur = stack[stack.length - 1];
+          // randomized directions
+          for (let i = dirs.length - 1; i > 0; i--) {
+            const j = (Math.random() * (i + 1)) | 0;
+            [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+          }
+
+          let moved = false;
+          for (const d of dirs) {
+            const nx = cur.x + d.dx;
+            const ny = cur.y + d.dy;
+            if (!inb(nx, ny)) continue;
+            if (g[ny][nx] === 1) continue;
+            g[ny][nx] = 1;
+            g[cur.y + d.dy / 2][cur.x + d.dx / 2] = 1; // carve between
+            stack.push({ x: nx, y: ny });
+            moved = true;
+            break;
+          }
+          if (!moved) stack.pop();
+        }
+
+        // Add extra loops/branches to make it more confusing
+        const punchCount = Math.floor(w * h * 0.03);
+        for (let i = 0; i < punchCount; i++) {
+          const x = randi(1, w - 2);
+          const y = randi(1, h - 2);
+          if (g[y][x] === 0) {
+            // only punch near existing paths
+            let n = 0;
+            if (g[y][x + 1] === 1) n++;
+            if (g[y][x - 1] === 1) n++;
+            if (g[y + 1][x] === 1) n++;
+            if (g[y - 1][x] === 1) n++;
+            if (n >= 2) g[y][x] = 1;
+          }
+        }
+        return g;
+      }
+
+      // Convert grid coords to world coords centered around origin
+      const cellToWorld = (cx, cy) => {
+        const wx = (cx + 0.5) * CELL - WORLD_W / 2;
+        const wz = (cy + 0.5) * CELL - WORLD_H / 2;
+        return { x: wx, z: wz };
+      };
+      const worldToCell = (x, z) => {
+        const cx = Math.floor((x + WORLD_W / 2) / CELL);
+        const cy = Math.floor((z + WORLD_H / 2) / CELL);
+        return { cx, cy };
+      };
+
+      function isWalkableCell(cx, cy) {
+        if (cx < 0 || cy < 0 || cx >= GRID_W || cy >= GRID_H) return false;
+        return grid[cy][cx] === 1;
+      }
+
+      // For collision: treat wall cells as solid with a margin radius.
+      function collides(x, z, radius) {
+        const { cx, cy } = worldToCell(x, z);
+        // check nearby cells around the player
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const nx = cx + ox, ny = cy + oy;
+            if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) return true;
+            if (grid[ny][nx] === 1) continue;
+            // axis-aligned cell bounds
+            const minX = nx * CELL - WORLD_W / 2;
+            const maxX = minX + CELL;
+            const minZ = ny * CELL - WORLD_H / 2;
+            const maxZ = minZ + CELL;
+            const px = clamp(x, minX, maxX);
+            const pz = clamp(z, minZ, maxZ);
+            const dx = x - px;
+            const dz = z - pz;
+            if (dx * dx + dz * dz < radius * radius) return true;
+          }
+        }
+        return false;
+      }
+
+      // ----------------------------
+      // Build environment meshes (lightweight)
+      // ----------------------------
+      const world = new THREE.Group();
+      scene.add(world);
+
+      const groundGeo = new THREE.PlaneGeometry(WORLD_W + 40, WORLD_H + 40, 1, 1);
+      groundGeo.rotateX(-Math.PI / 2);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x061108, roughness: 1.0, metalness: 0.0 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.position.y = 0;
+      world.add(ground);
+
+      const pathMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 1.0, metalness: 0.0 });
+      const pathGeo = new THREE.PlaneGeometry(CELL, CELL, 1, 1);
+      pathGeo.rotateX(-Math.PI / 2);
+
+      // Simple low-poly "tree": trunk cylinder + cone canopy
+      const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 3.2, 6, 1);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 1.0 });
+      const leafGeo = new THREE.ConeGeometry(2.0, 5.0, 7, 1);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x0b2a14, roughness: 1.0 });
+      const leafMatTall = new THREE.MeshStandardMaterial({ color: 0x071f10, roughness: 1.0 });
+      const leafMatSlender = new THREE.MeshStandardMaterial({ color: 0x0a2614, roughness: 1.0 });
+
+      // Rocks / grass clumps: very simple
+      const rockGeo = new THREE.DodecahedronGeometry(1.1, 0);
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 1.0 });
+      const grassGeo = new THREE.ConeGeometry(0.55, 1.1, 5, 1);
+      const grassMat = new THREE.MeshStandardMaterial({ color: 0x0f3a1b, roughness: 1.0 });
+
+      // Pickups: bright emissive collectibles (food + battery)
+      const pickups = [];
+      const PICKUP_FOOD_COUNT = 10;
+      const PICKUP_BAT_COUNT = 9;
+      const pickupGeo = new THREE.IcosahedronGeometry(0.7, 0);
+      const pickupFoodMat = new THREE.MeshStandardMaterial({ color: 0x2bff75, emissive: 0x1aff5f, emissiveIntensity: 1.8, roughness: 0.35, metalness: 0.0 });
+      const pickupBatMat = new THREE.MeshStandardMaterial({ color: 0x4bd6ff, emissive: 0x1aa5ff, emissiveIntensity: 2.0, roughness: 0.25, metalness: 0.05 });
+      const pickupLightFoodColor = 0x39ff7a;
+      const pickupLightBatColor = 0x4bd6ff;
+
+      // Random warning signs (simple geometry + canvas texture)
+      const signs = [];
+      const SIGN_COUNT = 10;
+      const signPostGeo = new THREE.BoxGeometry(0.18, 2.0, 0.18);
+      const signBoardGeo = new THREE.BoxGeometry(1.6, 0.95, 0.12);
+      const signPostMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1.0 });
+      function makeSignTexture(text) {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 128;
+        const g = c.getContext("2d");
+        g.fillStyle = "#0b0b10";
+        g.fillRect(0, 0, c.width, c.height);
+        g.strokeStyle = "rgba(255,255,255,0.25)";
+        g.lineWidth = 6;
+        g.strokeRect(8, 8, c.width - 16, c.height - 16);
+        g.fillStyle = "rgba(255,90,90,0.95)";
+        g.font = "bold 22px monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText("WARNING", c.width / 2, 34);
+        g.fillStyle = "rgba(255,255,255,0.92)";
+        g.font = "bold 18px monospace";
+        g.fillText(text, c.width / 2, 76);
+        g.fillStyle = "rgba(255,255,255,0.75)";
+        g.font = "16px monospace";
+        g.fillText("STAY IN THE LIGHT", c.width / 2, 104);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        return tex;
+      }
+      const signBoardMat = new THREE.MeshStandardMaterial({
+        map: makeSignTexture("WATCH OUT FOR BEARS"),
+        roughness: 0.8,
+        metalness: 0.0,
+      });
+
+      // Car: blocky retro car
+      const car = new THREE.Group();
+      const carBody = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 1.3, 2.3),
+        new THREE.MeshStandardMaterial({ color: 0x2b6cff, roughness: 0.6, metalness: 0.1 })
+      );
+      carBody.position.y = 0.9;
+      const carTop = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 1.0, 2.0),
+        new THREE.MeshStandardMaterial({ color: 0x1d3f8c, roughness: 0.7, metalness: 0.1 })
+      );
+      carTop.position.set(0.2, 1.65, 0);
+      const carGlow = new THREE.PointLight(0xfff1c9, 0.9, 18);
+      carGlow.position.set(0, 1.2, 0);
+      car.add(carBody, carTop, carGlow);
+      car.visible = false;
+      world.add(car);
+
+      // ----------------------------
+      // Player & controls (pointer lock)
+      // ----------------------------
+      const player = {
+        x: 0,
+        y: 1.65,
+        z: 0,
+        yaw: 0,
+        pitch: 0,
+        radius: 1.2,
+        speed: 7.0,
+        sprint: 1.65,
+        shake: 0,
+      };
+
+      const input = {
+        fwd: 0, strafe: 0,
+        sprint: false,
+        flashlight: true,
+      };
+
+      let pointerLocked = false;
+      const mouse = { sens: 0.0022 };
+
+      function setPointerLocked(locked) {
+        pointerLocked = locked;
+        overlay.style.display = locked ? "none" : "grid";
+      }
+
+      function lockPointer() {
+        canvas.requestPointerLock?.();
+      }
+
+      document.addEventListener("pointerlockchange", () => {
+        setPointerLocked(document.pointerLockElement === canvas);
+      });
+
+      document.addEventListener("mousemove", (e) => {
+        if (!pointerLocked) return;
+        player.yaw -= e.movementX * mouse.sens;
+        player.pitch -= e.movementY * mouse.sens;
+        player.pitch = clamp(player.pitch, -1.25, 1.25);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "w") input.fwd = 1;
+        if (k === "s") input.fwd = -1;
+        if (k === "a") input.strafe = -1;
+        if (k === "d") input.strafe = 1;
+        if (k === "shift") input.sprint = true;
+        if (k === "f") input.flashlight = !input.flashlight;
+        if (k === "m") minimap.zoom = (minimap.zoom === 1 ? 2 : minimap.zoom === 2 ? 3 : 1);
+      });
+      document.addEventListener("keyup", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "w" && input.fwd === 1) input.fwd = 0;
+        if (k === "s" && input.fwd === -1) input.fwd = 0;
+        if (k === "a" && input.strafe === -1) input.strafe = 0;
+        if (k === "d" && input.strafe === 1) input.strafe = 0;
+        if (k === "shift") input.sprint = false;
+      });
+
+      // ----------------------------
+      // Survival stats & game state
+      // ----------------------------
+      const stats = {
+        food: 100,
+        battery: 100,
+      };
+
+      const game = {
+        running: false,
+        ended: false,
+        win: false,
+        time: 0,
+        msg: "",
+      };
+
+      // Rates tuned for ~6-10 min average run
+      const FOOD_DRAIN_PER_SEC = 0.55;
+      const BATTERY_DRAIN_PER_SEC = 2.2;
+      const BATTERY_DRAIN_FLICKER_START = 22;
+
+      // ----------------------------
+      // Minimap
+      // ----------------------------
+      const minimap = {
+        zoom: 2,   // 1..3
+        show: true,
+      };
+
+      function drawMinimap() {
+        const w = mmCanvas.width;
+        const h = mmCanvas.height;
+        mmCtx.clearRect(0, 0, w, h);
+
+        // Background
+        mmCtx.fillStyle = "rgba(0,0,0,0.55)";
+        mmCtx.fillRect(0, 0, w, h);
+        mmCtx.strokeStyle = "rgba(255,255,255,0.18)";
+        mmCtx.strokeRect(0.5, 0.5, w - 1, h - 1);
+
+        const scale = minimap.zoom; // zoom = larger cell size
+        const cellPx = Math.floor(3 * scale);
+
+        const { cx, cy } = worldToCell(player.x, player.z);
+        const viewRadius = Math.floor((w / cellPx) / 2);
+
+        const minX = clamp(cx - viewRadius, 0, GRID_W - 1);
+        const maxX = clamp(cx + viewRadius, 0, GRID_W - 1);
+        const minY = clamp(cy - viewRadius, 0, GRID_H - 1);
+        const maxY = clamp(cy + viewRadius, 0, GRID_H - 1);
+
+        const drawW = (maxX - minX + 1) * cellPx;
+        const drawH = (maxY - minY + 1) * cellPx;
+        const ox = (w - drawW) / 2;
+        const oy = (h - drawH) / 2;
+
+        // Paths
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            if (grid[y][x] !== 1) continue;
+            mmCtx.fillStyle = "rgba(220,230,255,0.18)";
+            mmCtx.fillRect(ox + (x - minX) * cellPx, oy + (y - minY) * cellPx, cellPx, cellPx);
+          }
+        }
+
+        // Car location
+        mmCtx.fillStyle = "rgba(120,210,255,0.9)";
+        mmCtx.fillRect(ox + (carCell.x - minX) * cellPx, oy + (carCell.y - minY) * cellPx, cellPx, cellPx);
+
+        // Pickups (within view)
+        for (const pk of pickups) {
+          if (!pk.active) continue;
+          if (pk.cellX < minX || pk.cellX > maxX || pk.cellY < minY || pk.cellY > maxY) continue;
+          mmCtx.fillStyle = pk.kind === "food" ? "rgba(70,255,150,0.85)" : "rgba(90,210,255,0.85)";
+          mmCtx.fillRect(ox + (pk.cellX - minX) * cellPx, oy + (pk.cellY - minY) * cellPx, cellPx, cellPx);
+        }
+
+        // Player location
+        mmCtx.fillStyle = "rgba(255,255,255,0.92)";
+        mmCtx.fillRect(ox + (cx - minX) * cellPx, oy + (cy - minY) * cellPx, cellPx, cellPx);
+
+        // Facing direction
+        const px = ox + (cx - minX + 0.5) * cellPx;
+        const py = oy + (cy - minY + 0.5) * cellPx;
+        mmCtx.strokeStyle = "rgba(255,255,255,0.85)";
+        mmCtx.beginPath();
+        mmCtx.moveTo(px, py);
+        mmCtx.lineTo(px + Math.sin(player.yaw) * cellPx * 1.4, py + Math.cos(player.yaw) * cellPx * 1.4);
+        mmCtx.stroke();
+
+        // Enemies (only when near): show a red dot + direction line
+        for (const e of enemies) {
+          const ex = e.x, ez = e.z;
+          const dx = ex - player.x;
+          const dz = ez - player.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > 30 * 30) continue;
+          const ec = worldToCell(ex, ez);
+          if (ec.cx < minX || ec.cx > maxX || ec.cy < minY || ec.cy > maxY) continue;
+          const exm = ox + (ec.cx - minX + 0.5) * cellPx;
+          const eym = oy + (ec.cy - minY + 0.5) * cellPx;
+          mmCtx.strokeStyle = "rgba(255,70,70,0.55)";
+          mmCtx.beginPath();
+          mmCtx.moveTo(px, py);
+          mmCtx.lineTo(exm, eym);
+          mmCtx.stroke();
+          mmCtx.fillStyle = "rgba(255,70,70,0.95)";
+          mmCtx.fillRect(exm - cellPx * 0.5, eym - cellPx * 0.5, cellPx, cellPx);
+        }
+      }
+
+      // ----------------------------
+      // Enemies
+      // ----------------------------
+      const enemies = [];
+      const ENEMY_COUNT_BEAR = 5;
+      const ENEMY_COUNT_BAT = 8;
+
+      function makeEnemy(type) {
+        const g = new THREE.Group();
+        let mesh;
+        if (type === "bear") {
+          mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.8, 1.2, 2.2),
+            new THREE.MeshStandardMaterial({ color: 0x3b2b1f, roughness: 1.0 })
+          );
+          mesh.position.y = 0.8;
+        } else {
+          mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 0.5, 0.8),
+            new THREE.MeshStandardMaterial({ color: 0x1c1c24, roughness: 1.0 })
+          );
+          mesh.position.y = 2.8;
+        }
+        g.add(mesh);
+        world.add(g);
+        return {
+          type,
+          group: g,
+          x: 0,
+          z: 0,
+          y: type === "bear" ? 0 : 0,
+          speed: type === "bear" ? 3.0 : 4.4,
+          roamTurn: rand(0, Math.PI * 2),
+          roamTimer: rand(0.5, 2.5),
+          aggro: 0,
+          scared: 0,
+          atkCooldown: 0,
+          hidden: false,
+          respawnAt: 0,
+          charge: 0,
+          chargeCd: 0,
+        };
+      }
+
+      function spawnEnemyRandom(e) {
+        // Bonus: randomized spawn positions on walkable cells far from player.
+        for (let tries = 0; tries < 400; tries++) {
+          const x = randi(1, GRID_W - 2);
+          const y = randi(1, GRID_H - 2);
+          if (!isWalkableCell(x, y)) continue;
+          const wpos = cellToWorld(x, y);
+          const dx = wpos.x - player.x;
+          const dz = wpos.z - player.z;
+          if (dx * dx + dz * dz < 80 * 80) continue;
+          e.x = wpos.x;
+          e.z = wpos.z;
+          e.group.position.set(e.x, 0, e.z);
+          return;
+        }
+        e.x = player.x + rand(-50, 50);
+        e.z = player.z + rand(-50, 50);
+        e.group.position.set(e.x, 0, e.z);
+      }
+
+      function enemyUpdate(e, dt) {
+        // If vanished, wait for respawn
+        if (e.hidden) return;
+        e.aggro = Math.max(0, e.aggro - dt * 0.25);
+        e.scared = Math.max(0, e.scared - dt);
+        e.atkCooldown = Math.max(0, e.atkCooldown - dt);
+        e.charge = Math.max(0, e.charge - dt);
+        e.chargeCd = Math.max(0, e.chargeCd - dt);
+
+        const dx = player.x - e.x;
+        const dz = player.z - e.z;
+        const dist2 = dx * dx + dz * dz;
+        const dist = Math.sqrt(dist2);
+
+        const detect = e.type === "bear" ? 28 : 32;
+        const attack = e.type === "bear" ? 2.2 : 2.0;
+        const fleeSpeed = e.type === "bear" ? 4.7 : 6.0;
+
+        // Flashlight cone scare (spotlight direction == camera forward)
+        let scaredByLight = false;
+        if (input.flashlight && stats.battery > 0) {
+          const toE = new THREE.Vector3(e.x - player.x, (e.type === "bat" ? 1.3 : 0.6), e.z - player.z).normalize();
+          const camForward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, "YXZ")).normalize();
+          const dot = camForward.dot(toE);
+          const inCone = dot > 0.78; // roughly ~39 degrees
+          const inRange = dist < 18;
+          if (inCone && inRange) scaredByLight = true;
+        }
+        if (scaredByLight) {
+          e.scared = Math.max(e.scared, 1.25);
+          e.aggro = 0;
+        }
+
+        if (dist < detect && e.scared <= 0) {
+          // Charge behavior: once they notice you, they commit hard.
+          e.aggro = Math.min(1, e.aggro + dt * 3.0);
+        }
+
+        // Random charge bursts: sometimes they rush you unexpectedly.
+        // Bounded by cooldown + max distance so it stays fair/playable.
+        if (e.scared <= 0 && e.chargeCd <= 0 && e.aggro < 0.25 && dist < 75) {
+          const perSec = e.type === "bear" ? 0.020 : 0.028;
+          if (Math.random() < perSec * dt) {
+            e.charge = rand(1.6, 3.0);
+            e.chargeCd = rand(7.5, 14.0);
+            e.aggro = 1.0;
+          }
+        }
+
+        // Flashlight hard-counter: if you catch a chasing enemy in the beam,
+        // it panics and vanishes (will respawn later).
+        const isChasingNow = (e.charge > 0 || e.aggro > 0.35) && e.scared <= 0;
+        if (scaredByLight && isChasingNow) {
+          e.hidden = true;
+          e.group.visible = false;
+          e.respawnAt = game.time + rand(5.5, 12.5);
+          // push cooldown so it doesn't instantly rush again
+          e.charge = 0;
+          e.chargeCd = rand(6.5, 13.0);
+          return;
+        }
+
+        let targetAng = e.roamTurn;
+        let curSpeed = e.speed;
+
+        if (e.scared > 0) {
+          // flee away from player
+          targetAng = Math.atan2(-(dx), -(dz));
+          curSpeed = fleeSpeed;
+        } else if (e.charge > 0 || e.aggro > 0.2) {
+          // chase player
+          targetAng = Math.atan2(dx, dz);
+          const chargeBoost = e.charge > 0 ? 1.45 : 1.0;
+          curSpeed = lerp(e.speed * 1.25, e.speed * 2.25, e.aggro) * chargeBoost;
+        } else {
+          // roam with gentle changes
+          e.roamTimer -= dt;
+          if (e.roamTimer <= 0) {
+            e.roamTimer = rand(0.8, 2.6);
+            e.roamTurn += rand(-1.4, 1.4);
+          }
+          targetAng = e.roamTurn;
+        }
+
+        const vx = Math.sin(targetAng) * curSpeed;
+        const vz = Math.cos(targetAng) * curSpeed;
+
+        // move with simple wall avoidance using collision probe
+        const nextX = e.x + vx * dt;
+        const nextZ = e.z + vz * dt;
+
+        // Keep enemies on paths too (maze feel)
+        const rad = e.type === "bear" ? 1.0 : 0.8;
+        let moved = false;
+        if (!collides(nextX, nextZ, rad)) {
+          e.x = nextX;
+          e.z = nextZ;
+          moved = true;
+        } else {
+          // try sliding on axes
+          if (!collides(nextX, e.z, rad)) { e.x = nextX; moved = true; }
+          if (!collides(e.x, nextZ, rad)) { e.z = nextZ; moved = true; }
+          if (!moved) {
+            e.roamTurn += rand(1.0, 2.7);
+          }
+        }
+
+        // Face movement direction
+        e.group.position.set(e.x, 0, e.z);
+        e.group.rotation.y = targetAng;
+
+        // Attack / damage: reduces food faster (acts as "health/energy" too)
+        if (e.scared <= 0 && dist < attack && e.atkCooldown <= 0) {
+          e.atkCooldown = e.type === "bear" ? 0.8 : 0.45;
+          stats.food = Math.max(0, stats.food - (e.type === "bear" ? 12 : 6));
+          player.shake = Math.max(player.shake, e.type === "bear" ? 0.55 : 0.35);
+          audio.enemyHit();
+        }
+
+        // Proximity effects: camera shake + subtle UI urgency
+        const near = smoothstep(20, 5, dist);
+        player.shake = Math.max(player.shake, near * 0.25);
+        audio.enemyProximity(near);
+      }
+
+      // ----------------------------
+      // Audio
+      // ----------------------------
+      const audio = {
+        resume() {},
+        enemyProximity() {},
+        enemyHit() {},
+        winJingle() {},
+        loseThud() {},
+        footstep() {},
+        ambienceTick() {},
+        chaseMusic() {},
+      };
+
+      // ----------------------------
+      // Game content placement
+      // ----------------------------
+      let carCell = { x: 1, y: 1 };
+      let spawnCell = { x: 1, y: 1 };
+
+      function pickFarWalkableCell(fromCell) {
+        // Prefer cells near the "edge" of the maze so the car feels like it's
+        // at the end of the forest. Falls back to absolute farthest cell.
+        let bestEdge = null, bestEdgeD2 = -1;
+        let best = fromCell, bestD2 = -1;
+        for (let y = 1; y < GRID_H - 1; y++) {
+          for (let x = 1; x < GRID_W - 1; x++) {
+            if (!isWalkableCell(x, y)) continue;
+            const dx = x - fromCell.x;
+            const dy = y - fromCell.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > bestD2) { bestD2 = d2; best = { x, y }; }
+            const isEdgeish = (x === 1 || y === 1 || x === GRID_W - 2 || y === GRID_H - 2);
+            if (isEdgeish && d2 > bestEdgeD2) { bestEdgeD2 = d2; bestEdge = { x, y }; }
+          }
+        }
+        return bestEdge || best;
+      }
+
+      function spawnPickup(kind, cellX, cellY) {
+        const wpos = cellToWorld(cellX, cellY);
+        const mesh = new THREE.Mesh(pickupGeo, kind === "food" ? pickupFoodMat : pickupBatMat);
+        mesh.position.set(wpos.x, 1.05, wpos.z);
+        mesh.rotation.set(rand(0, Math.PI), rand(0, Math.PI), rand(0, Math.PI));
+        mesh.scale.setScalar(kind === "food" ? 1.1 : 1.05);
+        const light = new THREE.PointLight(kind === "food" ? pickupLightFoodColor : pickupLightBatColor, 1.0, 18);
+        light.position.set(wpos.x, 1.4, wpos.z);
+        world.add(mesh);
+        world.add(light);
+        pickups.push({
+          kind,
+          cellX,
+          cellY,
+          x: wpos.x,
+          z: wpos.z,
+          mesh,
+          light,
+          t: rand(0, 1000),
+          active: true,
+        });
+      }
+
+      function buildWorld() {
+        // Clear previous world content (except camera + lights, and ground, car)
+        for (let i = world.children.length - 1; i >= 0; i--) {
+          const obj = world.children[i];
+          if (obj === ground || obj === car) continue;
+          world.remove(obj);
+        }
+        enemies.length = 0;
+        pickups.length = 0;
+        signs.length = 0;
+
+        grid = generateMaze(GRID_W, GRID_H);
+
+        // Ensure perimeter walls
+        for (let x = 0; x < GRID_W; x++) { grid[0][x] = 0; grid[GRID_H - 1][x] = 0; }
+        for (let y = 0; y < GRID_H; y++) { grid[y][0] = 0; grid[y][GRID_W - 1] = 0; }
+
+        // Spawn at (1,1) or nearest walkable
+        spawnCell = { x: 1, y: 1 };
+        if (!isWalkableCell(spawnCell.x, spawnCell.y)) {
+          // find any walkable cell
+          outer: for (let y = 1; y < GRID_H - 1; y++) for (let x = 1; x < GRID_W - 1; x++) {
+            if (isWalkableCell(x, y)) { spawnCell = { x, y }; break outer; }
+          }
+        }
+
+        carCell = pickFarWalkableCell(spawnCell);
+        const carPos = cellToWorld(carCell.x, carCell.y);
+        car.position.set(carPos.x, 0, carPos.z);
+        car.visible = true;
+
+        // Lay down path tiles + scatter clutter on paths
+        const paths = new THREE.Group();
+        world.add(paths);
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            if (grid[y][x] !== 1) continue;
+            const p = cellToWorld(x, y);
+            const tile = new THREE.Mesh(pathGeo, pathMat);
+            tile.position.set(p.x, 0.02, p.z);
+            tile.rotation.y = Math.random() * Math.PI * 2;
+            paths.add(tile);
+
+            // grass clumps on paths edges
+            const clutter = Math.random();
+            if (clutter < 0.18) {
+              const g1 = new THREE.Mesh(grassGeo, grassMat);
+              g1.position.set(p.x + rand(-CELL * 0.35, CELL * 0.35), 0.55, p.z + rand(-CELL * 0.35, CELL * 0.35));
+              g1.rotation.y = rand(0, Math.PI * 2);
+              g1.scale.setScalar(rand(0.75, 1.15));
+              world.add(g1);
+            } else if (clutter < 0.24) {
+              const r1 = new THREE.Mesh(rockGeo, rockMat);
+              r1.position.set(p.x + rand(-CELL * 0.35, CELL * 0.35), 0.75, p.z + rand(-CELL * 0.35, CELL * 0.35));
+              r1.rotation.set(rand(0, 1), rand(0, 1), rand(0, 1));
+              r1.scale.setScalar(rand(0.6, 1.25));
+              world.add(r1);
+            }
+          }
+        }
+
+        // Dense forest: lots of trees on wall cells, with 3 types:
+        // - Regular pines
+        // - Tall "long" pines
+        // - Slim slender trees
+        const treeCap = Math.floor(GRID_W * GRID_H * 0.92);
+        const trees = new THREE.InstancedMesh(leafGeo, leafMat, treeCap);
+        const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCap);
+        const treesTall = new THREE.InstancedMesh(leafGeo, leafMatTall, Math.floor(treeCap * 0.55));
+        const trunksTall = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.floor(treeCap * 0.55));
+        const treesSlender = new THREE.InstancedMesh(leafGeo, leafMatSlender, Math.floor(treeCap * 0.45));
+        const trunksSlender = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.floor(treeCap * 0.45));
+        let ti = 0;
+        let tti = 0;
+        let sti = 0;
+        const m = new THREE.Matrix4();
+        const q = new THREE.Quaternion();
+        const s = new THREE.Vector3();
+        const p = new THREE.Vector3();
+
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            if (grid[y][x] === 1) continue;
+            // Leave a few gaps for variation (denser than before)
+            if (Math.random() < 0.03) continue;
+            const wpos = cellToWorld(x, y);
+            const jitterX = rand(-CELL * 0.38, CELL * 0.38);
+            const jitterZ = rand(-CELL * 0.38, CELL * 0.38);
+            const r = Math.random();
+            const isTall = r < 0.30;
+            const isSlender = r >= 0.30 && r < 0.50;
+            const scale = isTall ? rand(1.45, 2.55) : isSlender ? rand(1.2, 2.2) : rand(0.95, 1.75);
+            const rot = rand(0, Math.PI * 2);
+
+            if (isSlender) {
+              // Slender trunk: tall + very thin
+              p.set(wpos.x + jitterX, 1.6, wpos.z + jitterZ);
+              q.setFromEuler(new THREE.Euler(0, rot, 0));
+              s.set(scale * 0.35, scale * 1.85, scale * 0.35);
+              m.compose(p, q, s);
+              trunksSlender.setMatrixAt(sti, m);
+
+              // Slender leaves: narrow cone near the top
+              p.set(wpos.x + jitterX, 3.4 + 4.9 * scale * 0.55, wpos.z + jitterZ);
+              q.setFromEuler(new THREE.Euler(0, rot, 0));
+              s.set(scale * 0.55, scale * 1.45, scale * 0.55);
+              m.compose(p, q, s);
+              treesSlender.setMatrixAt(sti, m);
+              sti++;
+              if (sti >= trunksSlender.count) continue;
+            } else if (isTall) {
+              // Tall trunk
+              p.set(wpos.x + jitterX, 1.6, wpos.z + jitterZ);
+              q.setFromEuler(new THREE.Euler(0, rot, 0));
+              s.set(scale * 0.85, scale * 1.35, scale * 0.85);
+              m.compose(p, q, s);
+              trunksTall.setMatrixAt(tti, m);
+
+              // Tall leaves (higher + slimmer)
+              p.set(wpos.x + jitterX, 2.2 + 4.9 * scale * 0.55, wpos.z + jitterZ);
+              q.setFromEuler(new THREE.Euler(0, rot, 0));
+              s.set(scale * 0.95, scale * 1.55, scale * 0.95);
+              m.compose(p, q, s);
+              treesTall.setMatrixAt(tti, m);
+
+              tti++;
+              if (tti >= trunksTall.count) continue;
+            } else {
+              // Regular trunk
+              p.set(wpos.x + jitterX, 1.6, wpos.z + jitterZ);
+              q.setFromEuler(new THREE.Euler(0, rot, 0));
+              s.set(scale, scale, scale);
+              m.compose(p, q, s);
+              trunks.setMatrixAt(ti, m);
+
+              // Regular leaves
+              p.set(wpos.x + jitterX, 4.9 * scale * 0.45, wpos.z + jitterZ);
+              q.setFromEuler(new THREE.Euler(0, rot, 0));
+              s.set(scale, scale, scale);
+              m.compose(p, q, s);
+              trees.setMatrixAt(ti, m);
+
+              ti++;
+              if (ti >= trunks.count) continue;
+            }
+          }
+        }
+        trunks.count = ti;
+        trees.count = ti;
+        trunks.instanceMatrix.needsUpdate = true;
+        trees.instanceMatrix.needsUpdate = true;
+        trunksTall.count = tti;
+        treesTall.count = tti;
+        trunksTall.instanceMatrix.needsUpdate = true;
+        treesTall.instanceMatrix.needsUpdate = true;
+        trunksSlender.count = sti;
+        treesSlender.count = sti;
+        trunksSlender.instanceMatrix.needsUpdate = true;
+        treesSlender.instanceMatrix.needsUpdate = true;
+        world.add(trunks);
+        world.add(trees);
+        world.add(trunksTall);
+        world.add(treesTall);
+        world.add(trunksSlender);
+        world.add(treesSlender);
+
+        // Pickups: scatter along walkable paths, away from spawn and car.
+        // Bright and easy to spot, helps survival.
+        const reserved = new Set();
+        const key = (x, y) => `${x},${y}`;
+        reserved.add(key(spawnCell.x, spawnCell.y));
+        reserved.add(key(carCell.x, carCell.y));
+
+        function placeMany(kind, count) {
+          let placed = 0;
+          for (let tries = 0; tries < 4000 && placed < count; tries++) {
+            const x = randi(1, GRID_W - 2);
+            const y = randi(1, GRID_H - 2);
+            if (!isWalkableCell(x, y)) continue;
+            if (reserved.has(key(x, y))) continue;
+            const dsx = x - spawnCell.x, dsy = y - spawnCell.y;
+            const dcx = x - carCell.x, dcy = y - carCell.y;
+            if (dsx * dsx + dsy * dsy < 18) continue; // not too close to start
+            if (dcx * dcx + dcy * dcy < 10) continue; // not on top of car
+            // keep them on corridors (helps navigation)
+            reserved.add(key(x, y));
+            spawnPickup(kind, x, y);
+            placed++;
+          }
+        }
+
+        placeMany("food", PICKUP_FOOD_COUNT);
+        placeMany("battery", PICKUP_BAT_COUNT);
+
+        // Warning signs on paths (random)
+        function placeSigns(count) {
+          let placed = 0;
+          for (let tries = 0; tries < 5000 && placed < count; tries++) {
+            const x = randi(1, GRID_W - 2);
+            const y = randi(1, GRID_H - 2);
+            if (!isWalkableCell(x, y)) continue;
+            if (reserved.has(key(x, y))) continue;
+            const dsx = x - spawnCell.x, dsy = y - spawnCell.y;
+            const dcx = x - carCell.x, dcy = y - carCell.y;
+            if (dsx * dsx + dsy * dsy < 30) continue;
+            if (dcx * dcx + dcy * dcy < 16) continue;
+            reserved.add(key(x, y));
+
+            const wpos = cellToWorld(x, y);
+            const g = new THREE.Group();
+            const post = new THREE.Mesh(signPostGeo, signPostMat);
+            post.position.set(0, 1.0, 0);
+            const board = new THREE.Mesh(signBoardGeo, signBoardMat);
+            board.position.set(0, 1.85, 0);
+            g.add(post, board);
+
+            // Face roughly toward the corridor direction (randomized)
+            g.position.set(wpos.x + rand(-CELL * 0.2, CELL * 0.2), 0, wpos.z + rand(-CELL * 0.2, CELL * 0.2));
+            g.rotation.y = rand(0, Math.PI * 2);
+
+            // Small glow so you spot them at night
+            const l = new THREE.PointLight(0xff6b6b, 0.55, 14);
+            l.position.set(g.position.x, 2.2, g.position.z);
+
+            world.add(g);
+            world.add(l);
+            signs.push({ x: g.position.x, z: g.position.z, group: g, light: l });
+            placed++;
+          }
+        }
+        placeSigns(SIGN_COUNT);
+
+        // Enemies
+        for (let i = 0; i < ENEMY_COUNT_BEAR; i++) enemies.push(makeEnemy("bear"));
+        for (let i = 0; i < ENEMY_COUNT_BAT; i++) enemies.push(makeEnemy("bat"));
+        for (const e of enemies) spawnEnemyRandom(e);
+
+        // Player spawn
+        const sp = cellToWorld(spawnCell.x, spawnCell.y);
+        player.x = sp.x;
+        player.z = sp.z;
+        player.yaw = rand(0, Math.PI * 2);
+        player.pitch = 0;
+      }
+
+      // ----------------------------
+      // UI updates
+      // ----------------------------
+      function setBar(fillEl, val01, color) {
+        const p = clamp(val01, 0, 1) * 100;
+        fillEl.style.width = p.toFixed(1) + "%";
+        fillEl.style.background = color;
+      }
+
+      function updateHUD() {
+        const f01 = stats.food / 100;
+        const b01 = stats.battery / 100;
+
+        const fCol = f01 < 0.2 ? `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue("--danger")}, rgba(255,255,255,0.25))`
+          : f01 < 0.45 ? `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue("--warn")}, rgba(255,255,255,0.25))`
+          : `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue("--ok")}, rgba(255,255,255,0.25))`;
+
+        const bCol = b01 < 0.2 ? `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue("--danger")}, rgba(255,255,255,0.25))`
+          : b01 < 0.45 ? `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue("--warn")}, rgba(255,255,255,0.25))`
+          : `linear-gradient(90deg, rgba(130,210,255,1), rgba(255,255,255,0.25))`;
+
+        setBar(foodFill, f01, fCol);
+        setBar(batFill, b01, bCol);
+
+        // Flashlight bar doubles as "on/off" indicator
+        const flashOn = input.flashlight && stats.battery > 0;
+        const flash01 = flashOn ? 1 : 0.05;
+        const flashCol = flashOn ? "linear-gradient(90deg, rgba(255,245,210,0.95), rgba(255,255,255,0.22))"
+          : "linear-gradient(90deg, rgba(255,255,255,0.18), rgba(255,255,255,0.08))";
+        setBar(flashFill, flash01, flashCol);
+
+        foodValue.textContent = Math.max(0, stats.food).toFixed(0) + "%";
+        batValue.textContent = Math.max(0, stats.battery).toFixed(0) + "%";
+        flashValue.textContent = flashOn ? "ON" : "OFF";
+      }
+
+      // ----------------------------
+      // Resize handling (low-res)
+      // ----------------------------
+      function resize() {
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+        lowW = Math.max(240, Math.floor(w / PIXEL_SCALE));
+        lowH = Math.max(160, Math.floor(h / PIXEL_SCALE));
+        renderer.setSize(lowW, lowH, false);
+        camera.aspect = lowW / lowH;
+        camera.updateProjectionMatrix();
+      }
+      window.addEventListener("resize", resize);
+
+      // ----------------------------
+      // Win/Lose conditions
+      // ----------------------------
+      function endGame(win, message) {
+        game.running = false;
+        game.ended = true;
+        game.win = win;
+        game.msg = message;
+        setPointerLocked(false);
+
+        startBtn.style.display = "none";
+        restartBtn.style.display = "inline-block";
+        document.getElementById("title").textContent = win ? "You Escaped!" : "Game Over";
+        statusEl.textContent = message;
+        overlay.style.display = "grid";
+
+        if (win) audio.winJingle();
+        else audio.loseThud();
+      }
+
+      function checkWinLose() {
+        if (!game.running) return;
+        if (stats.food <= 0) endGame(false, "You ran out of food (and strength). The forest wins.");
+        else if (stats.battery <= 0 && !input.flashlight) endGame(false, "You ran out of battery. The dark swallowed your trail.");
+        else if (stats.battery <= 0 && input.flashlight) endGame(false, "Your flashlight died. You’re lost in the dark.");
+
+        // Win when close to car
+        const cpos = car.position;
+        const dx = player.x - cpos.x;
+        const dz = player.z - cpos.z;
+        if (dx * dx + dz * dz < 4.2 * 4.2) {
+          endGame(true, "You found the car and escaped the forest. You survive tonight.");
+        }
+      }
+
+      // ----------------------------
+      // Main update loop
+      // ----------------------------
+      let lastT = performance.now();
+      let stepAccum = 0;
+      let lastFootX = 0;
+      let lastFootZ = 0;
+
+      function update(dt) {
+        game.time += dt;
+
+        // Survival drains
+        stats.food = Math.max(0, stats.food - FOOD_DRAIN_PER_SEC * dt);
+        if (input.flashlight && stats.battery > 0) stats.battery = Math.max(0, stats.battery - BATTERY_DRAIN_PER_SEC * dt);
+
+        // Flashlight toggling when battery empty
+        const flashOn = input.flashlight && stats.battery > 0;
+
+        // Bonus: flicker when battery low
+        if (flashOn) {
+          const low = clamp((BATTERY_DRAIN_FLICKER_START - stats.battery) / BATTERY_DRAIN_FLICKER_START, 0, 1);
+          const flicker = low > 0 ? (0.75 + 0.25 * Math.sin(game.time * (9 + low * 18)) + 0.12 * (Math.random() - 0.5)) : 1;
+          flashlight.intensity = 6.2 * clamp(flicker, 0.25, 1.0);
+        } else {
+          flashlight.intensity = 0;
+        }
+
+        // Movement
+        const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, player.yaw, 0, "YXZ"));
+        const right = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, player.yaw, 0, "YXZ"));
+        const move = new THREE.Vector3();
+        move.addScaledVector(forward, input.fwd);
+        move.addScaledVector(right, input.strafe);
+        if (move.lengthSq() > 0) move.normalize();
+
+        const spd = player.speed * (input.sprint ? player.sprint : 1);
+        const vx = move.x * spd;
+        const vz = move.z * spd;
+
+        const nextX = player.x + vx * dt;
+        const nextZ = player.z + vz * dt;
+
+        // Collide with maze walls
+        const r = player.radius;
+        if (!collides(nextX, nextZ, r)) {
+          player.x = nextX;
+          player.z = nextZ;
+        } else {
+          // slide separately
+          if (!collides(nextX, player.z, r)) player.x = nextX;
+          if (!collides(player.x, nextZ, r)) player.z = nextZ;
+        }
+
+        // Enemies
+        for (const e of enemies) {
+          // Respawn vanished enemies randomly after a delay
+          if (e.hidden && game.time >= e.respawnAt) {
+            e.hidden = false;
+            e.group.visible = true;
+            e.aggro = 0;
+            e.scared = 0;
+            e.atkCooldown = 0;
+            e.charge = 0;
+            // respawn away from player
+            spawnEnemyRandom(e);
+          }
+          enemyUpdate(e, dt);
+        }
+
+        // Ambient owls + creepy sounds (more frequent when enemies are near)
+        let threat = 0;
+        let chase = 0;
+        for (const e of enemies) {
+          if (e.hidden) continue;
+          const dx = e.x - player.x;
+          const dz = e.z - player.z;
+          const d = Math.sqrt(dx * dx + dz * dz);
+          const near = smoothstep(28, 7, d);
+          threat = Math.max(threat, near);
+          const chasingNow = (e.charge > 0 || e.aggro > 0.35) && e.scared <= 0;
+          if (chasingNow) chase = Math.max(chase, near);
+        }
+        audio.ambienceTick(game.time, threat);
+        audio.chaseMusic(chase);
+
+        // Footsteps: based on actual movement distance and sprinting
+        const dxm = player.x - lastFootX;
+        const dzm = player.z - lastFootZ;
+        const distMoved = Math.sqrt(dxm * dxm + dzm * dzm);
+        lastFootX = player.x;
+        lastFootZ = player.z;
+
+        if (pointerLocked && distMoved > 0.0001) {
+          stepAccum += distMoved;
+          const stride = input.sprint ? 3.2 : 4.1; // smaller = faster steps
+          if (stepAccum >= stride) {
+            stepAccum = stepAccum % stride;
+            const amt = clamp(distMoved * 3.0, 0.25, 1.0);
+            audio.footstep(amt);
+          }
+        } else {
+          // decay accumulator so it doesn't instantly trigger after stopping
+          stepAccum = Math.max(0, stepAccum - dt * 2.0);
+        }
+
+        // Pickups: bob/rotate + collect
+        for (const pk of pickups) {
+          if (!pk.active) continue;
+          pk.t += dt;
+          pk.mesh.rotation.y += dt * 1.2;
+          pk.mesh.rotation.x += dt * 0.55;
+          const bob = Math.sin(pk.t * 2.6) * 0.22;
+          pk.mesh.position.y = 1.05 + bob;
+          pk.light.intensity = 0.9 + 0.35 * Math.sin(pk.t * 3.2);
+
+          const dx = pk.x - player.x;
+          const dz = pk.z - player.z;
+          if (dx * dx + dz * dz < 2.0 * 2.0) {
+            pk.active = false;
+            world.remove(pk.mesh);
+            world.remove(pk.light);
+            if (pk.kind === "food") stats.food = Math.min(100, stats.food + 28);
+            else stats.battery = Math.min(100, stats.battery + 34);
+          }
+        }
+
+        // Bonus: camera shake when enemies near / hits
+        player.shake = Math.max(0, player.shake - dt * 1.25);
+        const shake = player.shake * player.shake;
+        const shakeX = (Math.random() - 0.5) * 0.06 * shake;
+        const shakeY = (Math.random() - 0.5) * 0.045 * shake;
+
+        // Camera transform
+        camera.position.set(player.x + shakeX, player.y + shakeY, player.z);
+        camera.rotation.order = "YXZ";
+        camera.rotation.y = player.yaw;
+        camera.rotation.x = player.pitch;
+
+        // Atmosphere: keep it visible even without flashlight
+        scene.fog.density = flashOn ? 0.016 : 0.0195;
+
+        updateHUD();
+        drawMinimap();
+        checkWinLose();
+      }
+
+      function render() {
+        renderer.render(scene, camera);
+      }
+
+      function tick() {
+        const t = performance.now();
+        const dt = clamp((t - lastT) / 1000, 0, 0.05);
+        lastT = t;
+
+        if (game.running) update(dt);
+        render();
+        requestAnimationFrame(tick);
+      }
+
+      // ----------------------------
+      // Start / restart
+      // ----------------------------
+      function startGame() {
+        audio.resume();
+        stats.food = 100;
+        stats.battery = 100;
+        input.flashlight = true;
+        game.running = true;
+        game.ended = false;
+        game.win = false;
+        game.time = 0;
+        game.msg = "";
+
+        buildWorld();
+        updateHUD();
+        drawMinimap();
+        lastFootX = player.x;
+        lastFootZ = player.z;
+        stepAccum = 0;
+
+        // Lock pointer and hide overlay
+        lockPointer();
+        statusEl.textContent = "";
+        document.getElementById("title").textContent = "Lost Camper: Night Forest Escape";
+        startBtn.style.display = "inline-block";
+        restartBtn.style.display = "none";
+      }
+
+      startBtn.addEventListener("click", () => {
+        if (!game.running) startGame();
+        // If already running but unlocked, relock
+        lockPointer();
+      });
+      restartBtn.addEventListener("click", () => startGame());
+
+      // If user clicks canvas, attempt to lock (nice UX)
+      canvas.addEventListener("click", () => {
+        if (!game.running) return;
+        lockPointer();
+      });
+
+      // Initial build (so minimap and world exist before starting)
+      function init() {
+        resize();
+        buildWorld();
+        updateHUD();
+        drawMinimap();
+        setPointerLocked(false);
+        statusEl.textContent = "Click Start to begin. (Audio starts after interaction.)";
+        tick();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
